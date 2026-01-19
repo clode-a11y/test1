@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Погода в Нячанге</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .city {
+            font-size: 2rem;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .country {
+            font-size: 1rem;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .time-section {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            color: white;
+        }
+
+        .time {
+            font-size: 3.5rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .date {
+            font-size: 1.1rem;
+            margin-top: 10px;
+            opacity: 0.9;
+        }
+
+        .weather-section {
+            padding: 20px 0;
+        }
+
+        .weather-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+        }
+
+        .temperature {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .weather-desc {
+            font-size: 1.2rem;
+            color: #666;
+            margin-top: 10px;
+            text-transform: capitalize;
+        }
+
+        .weather-details {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 1px solid #eee;
+        }
+
+        .detail {
+            text-align: center;
+        }
+
+        .detail-label {
+            font-size: 0.85rem;
+            color: #999;
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            font-size: 1.2rem;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="city">Нячанг</h1>
+        <p class="country">Вьетнам</p>
+
+        <div class="time-section">
+            <div class="time" id="time">--:--:--</div>
+            <div class="date" id="date">Загрузка...</div>
+        </div>
+
+        <div class="weather-section">
+            <div class="weather-icon" id="weather-icon">🌤️</div>
+            <div class="temperature" id="temperature">--°C</div>
+            <div class="weather-desc" id="weather-desc">Загрузка...</div>
+
+            <div class="weather-details">
+                <div class="detail">
+                    <div class="detail-label">Влажность</div>
+                    <div class="detail-value" id="humidity">--%</div>
+                </div>
+                <div class="detail">
+                    <div class="detail-label">Ветер</div>
+                    <div class="detail-value" id="wind">-- км/ч</div>
+                </div>
+                <div class="detail">
+                    <div class="detail-label">Ощущается</div>
+                    <div class="detail-value" id="feels-like">--°C</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Нячанг: UTC+7
+        const NHATRANG_TIMEZONE = 'Asia/Ho_Chi_Minh';
+        const NHATRANG_LAT = 12.2388;
+        const NHATRANG_LON = 109.1967;
+
+        // Обновление времени
+        function updateTime() {
+            const now = new Date();
+            const options = { timeZone: NHATRANG_TIMEZONE };
+
+            const timeOptions = { ...options, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+            const timeStr = now.toLocaleTimeString('ru-RU', timeOptions);
+
+            const dateOptions = { ...options, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            const dateStr = now.toLocaleDateString('ru-RU', dateOptions);
+
+            document.getElementById('time').textContent = timeStr;
+            document.getElementById('date').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+        }
+
+        // Получение иконки погоды по коду WMO
+        function getWeatherIcon(code) {
+            const icons = {
+                0: '☀️',      // Clear sky
+                1: '🌤️',     // Mainly clear
+                2: '⛅',      // Partly cloudy
+                3: '☁️',      // Overcast
+                45: '🌫️',    // Fog
+                48: '🌫️',    // Depositing rime fog
+                51: '🌧️',    // Light drizzle
+                53: '🌧️',    // Moderate drizzle
+                55: '🌧️',    // Dense drizzle
+                61: '🌧️',    // Slight rain
+                63: '🌧️',    // Moderate rain
+                65: '🌧️',    // Heavy rain
+                71: '🌨️',    // Slight snow
+                73: '🌨️',    // Moderate snow
+                75: '🌨️',    // Heavy snow
+                77: '🌨️',    // Snow grains
+                80: '🌦️',    // Slight rain showers
+                81: '🌦️',    // Moderate rain showers
+                82: '🌦️',    // Violent rain showers
+                85: '🌨️',    // Slight snow showers
+                86: '🌨️',    // Heavy snow showers
+                95: '⛈️',    // Thunderstorm
+                96: '⛈️',    // Thunderstorm with slight hail
+                99: '⛈️',    // Thunderstorm with heavy hail
+            };
+            return icons[code] || '🌤️';
+        }
+
+        // Описание погоды по коду WMO
+        function getWeatherDescription(code) {
+            const descriptions = {
+                0: 'Ясно',
+                1: 'Преимущественно ясно',
+                2: 'Переменная облачность',
+                3: 'Пасмурно',
+                45: 'Туман',
+                48: 'Изморозь',
+                51: 'Лёгкая морось',
+                53: 'Морось',
+                55: 'Сильная морось',
+                61: 'Небольшой дождь',
+                63: 'Дождь',
+                65: 'Сильный дождь',
+                71: 'Небольшой снег',
+                73: 'Снег',
+                75: 'Сильный снег',
+                77: 'Снежные зёрна',
+                80: 'Небольшой ливень',
+                81: 'Ливень',
+                82: 'Сильный ливень',
+                85: 'Небольшой снегопад',
+                86: 'Сильный снегопад',
+                95: 'Гроза',
+                96: 'Гроза с градом',
+                99: 'Гроза с сильным градом',
+            };
+            return descriptions[code] || 'Неизвестно';
+        }
+
+        // Загрузка погоды с Open-Meteo API (бесплатный, без ключа)
+        async function fetchWeather() {
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${NHATRANG_LAT}&longitude=${NHATRANG_LON}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Asia%2FHo_Chi_Minh`;
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                const current = data.current;
+
+                document.getElementById('temperature').textContent = `${Math.round(current.temperature_2m)}°C`;
+                document.getElementById('humidity').textContent = `${current.relative_humidity_2m}%`;
+                document.getElementById('wind').textContent = `${Math.round(current.wind_speed_10m)} км/ч`;
+                document.getElementById('feels-like').textContent = `${Math.round(current.apparent_temperature)}°C`;
+                document.getElementById('weather-icon').textContent = getWeatherIcon(current.weather_code);
+                document.getElementById('weather-desc').textContent = getWeatherDescription(current.weather_code);
+
+            } catch (error) {
+                console.error('Ошибка загрузки погоды:', error);
+                document.getElementById('weather-desc').textContent = 'Ошибка загрузки';
+                document.getElementById('weather-desc').classList.add('error');
+            }
+        }
+
+        // Инициализация
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        fetchWeather();
+        // Обновлять погоду каждые 10 минут
+        setInterval(fetchWeather, 600000);
+    </script>
+</body>
+</html>
